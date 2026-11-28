@@ -10,6 +10,14 @@ public interface PresencaRepository extends JpaRepository<Presenca, Long> {
 
     boolean existsByInscricaoId(Long inscricaoId);
 
-    @EntityGraph(attributePaths = "inscricao")
+    boolean existsByInscricaoIdAndInscricaoUsuarioId(Long inscricaoId, Long usuarioId);
+
+    @EntityGraph(attributePaths = {
+            "inscricao",
+            "inscricao.usuario",
+            "inscricao.atividade",
+            "inscricao.atividade.instituicao",
+            "inscricao.atividade.instituicao.responsavel"
+    })
     List<Presenca> findAllByInscricaoAtividadeId(Long atividadeId);
 }
