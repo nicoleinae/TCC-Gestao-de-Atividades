@@ -34,6 +34,11 @@ public class AtividadeController {
         return atividadeService.listar(authentication.getName());
     }
 
+    @GetMapping("/auxiliares/minhas")
+    public List<Long> listarIdsAuxiliar(Authentication authentication) {
+        return atividadeService.listarIdsAuxiliar(authentication.getName());
+    }
+
     @GetMapping("/{id}")
     public AtividadeDtos.AtividadeResponse buscarPorId(
             Authentication authentication,

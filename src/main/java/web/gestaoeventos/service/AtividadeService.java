@@ -12,27 +12,33 @@ import web.gestaoeventos.dto.AtualizarAtividadeRequest;
 import web.gestaoeventos.entity.Atividade;
 import web.gestaoeventos.entity.Instituicao;
 import web.gestaoeventos.entity.Usuario;
+import web.gestaoeventos.entity.enums.StatusAtividade;
 import web.gestaoeventos.mapper.AtividadeMapper;
 import web.gestaoeventos.repository.AtividadeRepository;
+import web.gestaoeventos.repository.AuxiliarAtividadeRepository;
 import web.gestaoeventos.repository.InstituicaoRepository;
 import web.gestaoeventos.repository.UsuarioRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
 public class AtividadeService {
 
     private final AtividadeRepository atividadeRepository;
+    private final AuxiliarAtividadeRepository auxiliarAtividadeRepository;
     private final InstituicaoRepository instituicaoRepository;
     private final UsuarioRepository usuarioRepository;
     private final AtividadeMapper atividadeMapper;
 
     public AtividadeService(
             AtividadeRepository atividadeRepository,
+            AuxiliarAtividadeRepository auxiliarAtividadeRepository,
             InstituicaoRepository instituicaoRepository,
             UsuarioRepository usuarioRepository,
             AtividadeMapper atividadeMapper) {
         this.atividadeRepository = atividadeRepository;
+        this.auxiliarAtividadeRepository = auxiliarAtividadeRepository;
         this.instituicaoRepository = instituicaoRepository;
         this.usuarioRepository = usuarioRepository;
         this.atividadeMapper = atividadeMapper;
@@ -45,6 +51,7 @@ public class AtividadeService {
         Usuario usuario = buscarUsuario(authentication.getName());
         Instituicao instituicao = buscarInstituicao(request.instituicaoId());
         validarVinculo(usuario, instituicao);
+        validarPeriodo(request.dataInicio(), request.dataFim());
 
         Atividade atividade = atividadeMapper.toEntity(request);
         atividade.setInstituicao(instituicao);
@@ -54,17 +61,28 @@ public class AtividadeService {
 
     @Transactional(readOnly = true)
     public List<AtividadeResponse> listar(String email) {
-
+        Usuario usuario = buscarUsuario(email);
         return atividadeRepository
-                .findAtividadesByAtivoTrue()
+                .findVisiveisParaUsuario(usuario.getId(), StatusAtividade.PUBLICADA)
                 .stream()
                 .map(atividadeMapper::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
+    public List<Long> listarIdsAuxiliar(String email) {
+        Usuario usuario = buscarUsuario(email);
+        return auxiliarAtividadeRepository.findAtividadeIdsAtivasByUsuarioId(usuario.getId());
+    }
+
+    @Transactional(readOnly = true)
     public AtividadeResponse buscarPorId(String email, Long id) {
-        Atividade atividade = buscarAtiva(id);
+        Usuario usuario = buscarUsuario(email);
+        Atividade atividade = atividadeRepository
+                .findVisivelPorIdParaUsuario(id, usuario.getId(), StatusAtividade.PUBLICADA)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Atividade não encontrada"));
         return atividadeMapper.toResponse(atividade);
     }
 
@@ -76,6 +94,7 @@ public class AtividadeService {
         Usuario usuario = buscarUsuario(email);
         Atividade atividade = buscarAtiva(id);
         validarVinculo(usuario, atividade.getInstituicao());
+        validarPeriodo(request.dataInicio(), request.dataFim());
 
         atividadeMapper.update(request, atividade);
 
@@ -134,6 +153,14 @@ public class AtividadeService {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Usuário não está vinculado à instituição");
+        }
+    }
+
+    private void validarPeriodo(LocalDate dataInicio, LocalDate dataFim) {
+        if (dataFim != null && dataFim.isBefore(dataInicio)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A data final não pode ser anterior à data inicial");
         }
     }
 
