@@ -20,6 +20,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import web.gestaoeventos.repository.LoginRepository;
+import web.gestaoeventos.service.AuditoriaEventoService;
 
 import java.util.List;
 
@@ -74,17 +75,23 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            JwtAuthenticationFilter jwtAuthenticationFilter) {
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            AuditoriaEventoService auditoriaEventoService) {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/auth/**", "/", "/index.html", "/css/**", "/js/**").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/comprovantes-presenca/validar/*").permitAll()
                         .requestMatchers("/atividades/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/instituicoes/**").authenticated()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(
+                        new AuditoriaEventoFilter(auditoriaEventoService),
+                        JwtAuthenticationFilter.class)
                 .build();
     }
 }
