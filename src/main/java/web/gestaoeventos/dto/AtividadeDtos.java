@@ -19,6 +19,9 @@ public final class AtividadeDtos {
             @Size(max = 5000) String descricao,
             @NotNull @Min(1) Integer cargaHoraria,
             @NotNull LocalDate dataInicio,
+            LocalDate dataFim,
+            @Size(max = 255) String localRealizacao,
+            boolean online,
             @NotBlank @Size(max = 20) String horarioInicio) {
     }
 
@@ -32,6 +35,9 @@ public final class AtividadeDtos {
             String descricao,
             Integer cargaHoraria,
             LocalDate dataInicio,
+            LocalDate dataFim,
+            String localRealizacao,
+            boolean online,
             String horarioInicio,
             String status) {
     }

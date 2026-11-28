@@ -26,6 +26,9 @@ public class Instituicao {
     @Column(name = "nome", nullable = false, length = 150)
     private String nome;
 
+    @Column(name = "cargo_responsavel", length = 100)
+    private String cargoResponsavel;
+
     @Column(name = "cnpj", length = 14)
     private String cnpj;
 

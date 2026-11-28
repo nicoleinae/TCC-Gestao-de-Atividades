@@ -11,6 +11,7 @@ public final class InstituicaoDtos {
 
     public record InstituicaoRequest(
             @NotBlank @Size(max = 150) String nome,
+            @Size(max = 100) String cargoResponsavel,
             @Size(max = 14) String cnpj,
             @Email @Size(max = 150) String email,
             @Size(max = 20) String telefone,
@@ -26,6 +27,7 @@ public final class InstituicaoDtos {
     public record InstituicaoResponse(
             Long id,
             String nome,
+            String cargoResponsavel,
             String cnpj,
             String email,
             String telefone,

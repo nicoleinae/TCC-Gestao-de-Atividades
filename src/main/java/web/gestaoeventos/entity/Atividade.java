@@ -42,6 +42,15 @@ public class Atividade {
     @Column(name = "data_inicio")
     private LocalDate dataInicio;
 
+    @Column(name = "data_fim")
+    private LocalDate dataFim;
+
+    @Column(name = "local_realizacao", length = 255)
+    private String localRealizacao;
+
+    @Column(name = "online", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean online;
+
     @Column(name = "horario_inicio")
     private String horarioInicio;
 
