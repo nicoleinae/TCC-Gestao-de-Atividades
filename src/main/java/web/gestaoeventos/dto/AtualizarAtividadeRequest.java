@@ -12,5 +12,8 @@ public record AtualizarAtividadeRequest(
         @Size(max = 5000) String descricao,
         @NotNull @Min(1) Integer cargaHoraria,
         @NotNull LocalDate dataInicio,
+        LocalDate dataFim,
+        @Size(max = 255) String localRealizacao,
+        boolean online,
         @NotBlank @Size(max = 20) String horarioInicio) {
 }
