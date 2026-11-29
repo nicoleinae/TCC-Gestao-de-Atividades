@@ -9,8 +9,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import web.gestaoeventos.dto.CadastroDtos;
 import web.gestaoeventos.dto.LoginDtos;
+import web.gestaoeventos.dto.RecuperacaoSenhaDtos;
 import web.gestaoeventos.service.CadastroService;
 import web.gestaoeventos.service.LoginService;
+import web.gestaoeventos.service.RecuperacaoSenhaService;
 
 @RestController
 @RequestMapping("/auth")
@@ -18,10 +20,15 @@ public class AuthController {
 
     private final CadastroService cadastroService;
     private final LoginService loginService;
+    private final RecuperacaoSenhaService recuperacaoSenhaService;
 
-    public AuthController(CadastroService cadastroService, LoginService loginService) {
+    public AuthController(
+            CadastroService cadastroService,
+            LoginService loginService,
+            RecuperacaoSenhaService recuperacaoSenhaService) {
         this.cadastroService = cadastroService;
         this.loginService = loginService;
+        this.recuperacaoSenhaService = recuperacaoSenhaService;
     }
 
     @PostMapping("/login")
@@ -34,6 +41,18 @@ public class AuthController {
             @Valid @RequestBody CadastroDtos.CadastroRequest request) {
         cadastroService.cadastrar(request);
         return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @PostMapping("/recuperacao-senha/solicitar")
+    public RecuperacaoSenhaDtos.MensagemResponse solicitarRecuperacao(
+            @Valid @RequestBody RecuperacaoSenhaDtos.SolicitarRecuperacaoRequest request) {
+        return recuperacaoSenhaService.solicitarRecuperacao(request.email());
+    }
+
+    @PostMapping("/recuperacao-senha/redefinir")
+    public RecuperacaoSenhaDtos.MensagemResponse redefinirSenha(
+            @Valid @RequestBody RecuperacaoSenhaDtos.RedefinirSenhaRequest request) {
+        return recuperacaoSenhaService.redefinirSenha(request.token(), request.novaSenha());
     }
 
 //    @ExceptionHandler(AuthenticationException.class)
