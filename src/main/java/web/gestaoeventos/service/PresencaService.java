@@ -1,5 +1,6 @@
 package web.gestaoeventos.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class PresencaService {
 
@@ -59,7 +61,7 @@ public class PresencaService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Carteirinha não encontrada"));
-        return registrar(atividade, participante);
+        return registrar(atividade, participante, "QR");
     }
 
     @Transactional
@@ -71,7 +73,7 @@ public class PresencaService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Participante não encontrado"));
-        return registrar(atividade, participante);
+        return registrar(atividade, participante, "CPF");
     }
 
     @Transactional(readOnly = true)
@@ -105,18 +107,31 @@ public class PresencaService {
 
     private PresencaResponse registrar(
             Atividade atividade,
-            Usuario participante) {
+            Usuario participante,
+            String metodo) {
         Inscricao inscricao = inscricaoRepository
                 .findByUsuarioIdAndAtividadeId(participante.getId(), atividade.getId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Participante não está inscrito nesta atividade"));
+                .orElseThrow(() -> {
+                    log.warn(
+                            "Registro de presença rejeitado: participante sem inscrição (atividadeId={}, usuarioId={}, metodo={})",
+                            atividade.getId(),
+                            participante.getId(),
+                            metodo);
+                    return new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Participante não está inscrito nesta atividade");
+                });
         inscricao = inscricaoRepository.findByIdForUpdate(inscricao.getId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.CONFLICT,
                         "Inscrição não está mais disponível"));
 
         if (presencaRepository.existsByInscricaoId(inscricao.getId())) {
+            log.warn(
+                    "Registro de presença duplicado rejeitado: atividadeId={}, inscricaoId={}, metodo={}",
+                    atividade.getId(),
+                    inscricao.getId(),
+                    metodo);
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Presença já foi registrada");
@@ -124,7 +139,14 @@ public class PresencaService {
 
         Presenca presenca = presencaMapper.toEntity(inscricao);
         try {
-            return presencaMapper.toResponse(presencaRepository.saveAndFlush(presenca));
+            Presenca salva = presencaRepository.saveAndFlush(presenca);
+            log.info(
+                    "Presença registrada: presencaId={}, inscricaoId={}, atividadeId={}, metodo={}",
+                    salva.getId(),
+                    inscricao.getId(),
+                    atividade.getId(),
+                    metodo);
+            return presencaMapper.toResponse(salva);
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -156,6 +178,7 @@ public class PresencaService {
 
     private void validarAtividadeAbertaParaPresenca(Atividade atividade) {
         if (atividade.getStatus() == StatusAtividade.FINALIZADA) {
+            log.warn("Tentativa de registrar presença em atividade finalizada: atividadeId={}", atividade.getId());
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Não é possível registrar presença em uma atividade finalizada");

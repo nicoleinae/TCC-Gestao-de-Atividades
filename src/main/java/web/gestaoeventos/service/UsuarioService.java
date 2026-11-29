@@ -1,5 +1,6 @@
 package web.gestaoeventos.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +12,7 @@ import web.gestaoeventos.entity.enums.AcaoAuditoria;
 import web.gestaoeventos.mapper.UsuarioMapper;
 import web.gestaoeventos.repository.UsuarioRepository;
 
+@Slf4j
 @Service
 public class UsuarioService {
 
@@ -67,6 +69,7 @@ public class UsuarioService {
                 antes,
                 historicoAlteracaoService.snapshotUsuarioPerfil(salvo));
 
+        log.info("Perfil do usuário atualizado: usuarioId={}", salvo.getId());
         return usuarioMapper.toMeResponse(salvo);
     }
 

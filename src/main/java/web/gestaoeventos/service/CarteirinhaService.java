@@ -1,5 +1,6 @@
 package web.gestaoeventos.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 
+@Slf4j
 @Service
 public class CarteirinhaService {
 
@@ -60,6 +62,7 @@ public class CarteirinhaService {
         usuario.setCarteirinhaHash(hash(codigo));
         usuario.setCarteirinhaCodigoCriptografado(criptografar(codigo));
         usuarioRepository.save(usuario);
+        log.info("Carteirinha gerada para usuário: usuarioId={}", usuario.getId());
 
         return new CarteirinhaResult(new CarteirinhaResponse(codigo), true);
     }
@@ -83,6 +86,7 @@ public class CarteirinhaService {
     private String recuperarCodigo(Usuario usuario) {
         String codigo = descriptografar(usuario.getCarteirinhaCodigoCriptografado());
         if (!hash(codigo).equals(usuario.getCarteirinhaHash())) {
+            log.error("Inconsistência entre código criptografado e hash da carteirinha: usuarioId={}", usuario.getId());
             throw new IllegalStateException("Código criptografado da carteirinha não corresponde ao hash");
         }
         return codigo;

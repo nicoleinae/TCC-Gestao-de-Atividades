@@ -1,5 +1,6 @@
 package web.gestaoeventos.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import web.gestaoeventos.repository.UsuarioRepository;
 
 import java.util.List;
 
+@Slf4j
 @Service
 public class AuxiliarAtividadeService {
 
@@ -73,6 +75,12 @@ public class AuxiliarAtividadeService {
                 antes,
                 historicoAlteracaoService.snapshotAuxiliar(salvo));
 
+        log.info(
+                "Auxiliar vinculado à atividade: atividadeId={}, auxiliarId={}, acao={}, operadorId={}",
+                atividadeId,
+                auxiliar.getId(),
+                acao,
+                responsavel.getId());
         return auxiliarMapper.toResponse(salvo);
     }
 
@@ -127,6 +135,11 @@ public class AuxiliarAtividadeService {
                 responsavel.getEmail(),
                 antes,
                 historicoAlteracaoService.snapshotAuxiliar(vinculo));
+        log.info(
+                "Auxiliar desvinculado da atividade: atividadeId={}, auxiliarId={}, operadorId={}",
+                atividadeId,
+                usuarioId,
+                responsavel.getId());
     }
 
     private Atividade buscarAtividade(Long id) {

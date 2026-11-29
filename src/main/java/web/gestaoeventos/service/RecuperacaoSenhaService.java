@@ -1,7 +1,6 @@
 package web.gestaoeventos.service;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,10 +25,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class RecuperacaoSenhaService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(RecuperacaoSenhaService.class);
     private static final String MENSAGEM_SOLICITACAO =
             "Se o e-mail estiver cadastrado, enviamos as instruções para redefinir sua senha.";
 
@@ -78,6 +77,7 @@ public class RecuperacaoSenhaService {
                 || registro.getLogin() == null
                 || registro.getLogin().getUsuario() == null
                 || !registro.getLogin().getUsuario().isAtivo()) {
+            log.warn("Tentativa de redefinição de senha com token inválido, expirado ou já utilizado");
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Token de recuperação inválido ou expirado");
@@ -98,6 +98,7 @@ public class RecuperacaoSenhaService {
                 null,
                 Map.of("evento", "REDEFINICAO_SENHA"));
 
+        log.info("Senha redefinida com sucesso: loginId={}", login.getId());
         return new MensagemResponse("Senha redefinida com sucesso.");
     }
 
@@ -121,7 +122,7 @@ public class RecuperacaoSenhaService {
         tokenRepository.save(novoToken);
 
         String link = frontendBaseUrl + "/redefinir-senha?token=" + tokenPlano;
-        LOGGER.info(
+        log.info(
                 "[SIMULACAO EMAIL - RECUPERACAO DE SENHA] Para: {} | Codigo: {} | Link: {} | Expira em: {} min",
                 login.getEmail(),
                 tokenPlano,

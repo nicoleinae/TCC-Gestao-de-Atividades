@@ -15,6 +15,7 @@ import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.pdf.PdfWriter;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class ComprovantePresencaService {
 
@@ -120,6 +122,11 @@ public class ComprovantePresencaService {
             }
             comprovantesPresencaEmitidos.add(comprovante);
         }
+        log.info(
+                "Emissão de comprovantes processada: atividadeId={}, totalProcessados={}, operadorId={}",
+                atividadeId,
+                comprovantesPresencaEmitidos.size(),
+                operador.getId());
         return comprovantesPresencaEmitidos.stream()
                 .map(comprovantePresencaMapper::toResponse)
                 .toList();
@@ -154,8 +161,11 @@ public class ComprovantePresencaService {
                         HttpStatus.NOT_FOUND,
                         "Comprovante de presença não encontrado"));
         try {
-            return gerarPdf(comprovante);
+            byte[] pdf = gerarPdf(comprovante);
+            log.info("PDF de comprovante gerado sob demanda: comprovanteId={}", comprovantesPresencaId);
+            return pdf;
         } catch (DocumentException | WriterException | IOException exception) {
+            log.error("Erro ao gerar PDF do comprovante: comprovanteId={}", comprovantesPresencaId, exception);
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
                     "Não foi possível gerar o PDF do comprovante de presença",

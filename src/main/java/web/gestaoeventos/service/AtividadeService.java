@@ -1,5 +1,6 @@
 package web.gestaoeventos.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import web.gestaoeventos.repository.UsuarioRepository;
 import java.time.LocalDate;
 import java.util.List;
 
+@Slf4j
 @Service
 public class AtividadeService {
 
@@ -69,6 +71,11 @@ public class AtividadeService {
                 null,
                 historicoAlteracaoService.snapshotAtividade(salva));
 
+        log.info(
+                "Atividade criada: atividadeId={}, instituicaoId={}, operadorId={}",
+                salva.getId(),
+                instituicao.getId(),
+                usuario.getId());
         return atividadeMapper.toResponse(salva);
     }
 
@@ -120,6 +127,7 @@ public class AtividadeService {
                 antes,
                 historicoAlteracaoService.snapshotAtividade(salva));
 
+        log.info("Atividade atualizada: atividadeId={}, operadorId={}", salva.getId(), usuario.getId());
         return atividadeMapper.toResponse(salva);
     }
 
@@ -132,6 +140,7 @@ public class AtividadeService {
         Atividade atividade = buscarAtiva(id);
         validarVinculo(usuario, atividade.getInstituicao());
 
+        StatusAtividade statusAnterior = atividade.getStatus();
         var antes = historicoAlteracaoService.snapshotAtividade(atividade);
         atividade.setStatus(request.status());
         Atividade salva = atividadeRepository.save(atividade);
@@ -142,6 +151,12 @@ public class AtividadeService {
                 usuario.getEmail(),
                 antes,
                 historicoAlteracaoService.snapshotAtividade(salva));
+        log.info(
+                "Status da atividade alterado: atividadeId={}, de={}, para={}, operadorId={}",
+                salva.getId(),
+                statusAnterior,
+                salva.getStatus(),
+                usuario.getId());
         return atividadeMapper.toResponse(salva);
     }
 
@@ -161,6 +176,7 @@ public class AtividadeService {
                 usuario.getEmail(),
                 antes,
                 historicoAlteracaoService.snapshotAtividade(atividade));
+        log.info("Atividade desativada logicamente: atividadeId={}, operadorId={}", atividade.getId(), usuario.getId());
     }
 
     private Usuario buscarUsuario(String email) {
@@ -189,6 +205,10 @@ public class AtividadeService {
         boolean vinculado = usuario.getInstituicoes().stream()
                 .anyMatch(instituicaoAtual -> instituicaoAtual.getId().equals(instituicao.getId()));
         if (!vinculado) {
+            log.warn(
+                    "Acesso negado à atividade por falta de vínculo institucional: usuarioId={}, instituicaoId={}",
+                    usuario.getId(),
+                    instituicao.getId());
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Usuário não está vinculado à instituição");

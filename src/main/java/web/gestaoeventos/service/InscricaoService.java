@@ -1,5 +1,6 @@
 package web.gestaoeventos.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,7 @@ import web.gestaoeventos.repository.UsuarioRepository;
 
 import java.util.List;
 
+@Slf4j
 @Service
 public class InscricaoService {
 
@@ -57,8 +59,15 @@ public class InscricaoService {
         Inscricao inscricao = inscricaoMapper.toEntity(usuario, atividade);
 
         try {
-            return inscricaoMapper.toResponse(inscricaoRepository.saveAndFlush(inscricao));
+            Inscricao salva = inscricaoRepository.saveAndFlush(inscricao);
+            log.info(
+                    "Inscrição realizada: inscricaoId={}, usuarioId={}, atividadeId={}",
+                    salva.getId(),
+                    usuario.getId(),
+                    atividadeId);
+            return inscricaoMapper.toResponse(salva);
         } catch (DataIntegrityViolationException exception) {
+            log.warn("Inscrição duplicada detectada por constraint: usuarioId={}, atividadeId={}", usuario.getId(), atividadeId);
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Usuário já está inscrito nesta atividade",
@@ -78,6 +87,7 @@ public class InscricaoService {
                         "Inscrição não encontrada"));
 
         inscricaoRepository.delete(inscricao);
+        log.info("Inscrição cancelada pelo participante: usuarioId={}, atividadeId={}", usuario.getId(), atividadeId);
     }
 
     @Transactional(readOnly = true)

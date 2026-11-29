@@ -1,5 +1,6 @@
 package web.gestaoeventos.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -14,6 +15,7 @@ import web.gestaoeventos.security.TokenService;
 
 import java.util.Locale;
 
+@Slf4j
 @Service
 public class LoginService {
 
@@ -38,10 +40,14 @@ public class LoginService {
 
         String email = authentication.getName();
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Credenciais inválidas"));
+                .orElseThrow(() -> {
+                    log.warn("Login falhou: usuário autenticado não encontrado na base para email={}", email);
+                    return new ResponseStatusException(
+                            HttpStatus.UNAUTHORIZED,
+                            "Credenciais inválidas");
+                });
 
+        log.info("Login realizado com sucesso: usuarioId={}", usuario.getId());
         return new TokenResponse(tokenService.gerar(usuario), "Bearer");
     }
 }

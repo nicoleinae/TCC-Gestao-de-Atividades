@@ -1,5 +1,6 @@
 package web.gestaoeventos.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,7 @@ import web.gestaoeventos.repository.UsuarioRepository;
 import java.util.Comparator;
 import java.util.List;
 
+@Slf4j
 @Service
 public class InstituicaoService {
 
@@ -66,6 +68,7 @@ public class InstituicaoService {
                 null,
                 historicoAlteracaoService.snapshotInstituicao(instituicao));
 
+        log.info("Instituição criada: instituicaoId={}, responsavelId={}", instituicao.getId(), criador.getId());
         return instituicaoMapper.toResponse(instituicao);
     }
 
@@ -94,6 +97,11 @@ public class InstituicaoService {
 
         colaborador.getInstituicoes().add(instituicao);
         usuarioRepository.save(colaborador);
+        log.info(
+                "Colaborador adicionado à instituição: instituicaoId={}, colaboradorId={}, operadorId={}",
+                instituicao.getId(),
+                colaborador.getId(),
+                operador.getId());
 
         return new ColaboradorResponse(
                 colaborador.getId(),
@@ -110,6 +118,10 @@ public class InstituicaoService {
 
         if (instituicao.getResponsavel() != null
                 && instituicao.getResponsavel().getId().equals(usuarioId)) {
+            log.warn(
+                    "Tentativa bloqueada de remover responsável da instituição: instituicaoId={}, operadorId={}",
+                    instituicaoId,
+                    operador.getId());
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "O responsável não pode ser removido da instituição");
@@ -127,6 +139,11 @@ public class InstituicaoService {
                     "Vínculo de colaborador não encontrado");
         }
         usuarioRepository.save(colaborador);
+        log.info(
+                "Colaborador removido da instituição: instituicaoId={}, colaboradorId={}, operadorId={}",
+                instituicaoId,
+                usuarioId,
+                operador.getId());
     }
 
     @Transactional(readOnly = true)
@@ -186,6 +203,7 @@ public class InstituicaoService {
                 operador.getEmail(),
                 antes,
                 historicoAlteracaoService.snapshotInstituicao(salva));
+        log.info("Instituição atualizada: instituicaoId={}, operadorId={}", salva.getId(), operador.getId());
         return instituicaoMapper.toRequest(salva);
     }
 
@@ -226,6 +244,11 @@ public class InstituicaoService {
                 operador.getEmail(),
                 antesInstituicao,
                 historicoAlteracaoService.snapshotInstituicao(instituicao));
+        log.info(
+                "Instituição desativada: instituicaoId={}, operadorId={}, atividadesCanceladas={}",
+                instituicao.getId(),
+                operador.getId(),
+                atividadesEmAndamento.size());
     }
 
     private Instituicao buscarAtiva(Long id) {
@@ -254,6 +277,10 @@ public class InstituicaoService {
         boolean vinculado = usuario.getInstituicoes().stream()
                 .anyMatch(atual -> atual.getId().equals(instituicao.getId()));
         if (!vinculado) {
+            log.warn(
+                    "Acesso negado à instituição: usuarioId={}, instituicaoId={}",
+                    usuario.getId(),
+                    instituicao.getId());
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Usuário não está vinculado à instituição");

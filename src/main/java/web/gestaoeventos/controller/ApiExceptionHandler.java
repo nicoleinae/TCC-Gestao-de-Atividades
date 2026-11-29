@@ -2,6 +2,7 @@ package web.gestaoeventos.controller;
 
 import java.util.stream.Collectors;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -15,6 +16,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+@Slf4j
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
@@ -58,6 +60,11 @@ public class ApiExceptionHandler {
     }
 
     private ResponseEntity<ProblemDetail> resposta(HttpStatusCode status, String detail) {
+        if (status.is5xxServerError()) {
+            log.error("Erro interno HTTP {}: {}", status.value(), detail);
+        } else {
+            log.warn("Resposta de erro HTTP {}: {}", status.value(), detail);
+        }
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         HttpStatus httpStatus = HttpStatus.resolve(status.value());
         if (httpStatus != null) {
