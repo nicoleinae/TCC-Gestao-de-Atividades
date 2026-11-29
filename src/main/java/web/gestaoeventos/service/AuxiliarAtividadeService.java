@@ -8,6 +8,7 @@ import web.gestaoeventos.dto.AuxiliarAtividadeDtos.AuxiliarResponse;
 import web.gestaoeventos.entity.Atividade;
 import web.gestaoeventos.entity.AuxiliarAtividade;
 import web.gestaoeventos.entity.Usuario;
+import web.gestaoeventos.entity.enums.AcaoAuditoria;
 import web.gestaoeventos.mapper.AuxiliarAtividadeMapper;
 import web.gestaoeventos.repository.AtividadeRepository;
 import web.gestaoeventos.repository.AuxiliarAtividadeRepository;
@@ -22,16 +23,19 @@ public class AuxiliarAtividadeService {
     private final AuxiliarAtividadeRepository auxiliarRepository;
     private final UsuarioRepository usuarioRepository;
     private final AuxiliarAtividadeMapper auxiliarMapper;
+    private final HistoricoAlteracaoService historicoAlteracaoService;
 
     public AuxiliarAtividadeService(
             AtividadeRepository atividadeRepository,
             AuxiliarAtividadeRepository auxiliarRepository,
             UsuarioRepository usuarioRepository,
-            AuxiliarAtividadeMapper auxiliarMapper) {
+            AuxiliarAtividadeMapper auxiliarMapper,
+            HistoricoAlteracaoService historicoAlteracaoService) {
         this.atividadeRepository = atividadeRepository;
         this.auxiliarRepository = auxiliarRepository;
         this.usuarioRepository = usuarioRepository;
         this.auxiliarMapper = auxiliarMapper;
+        this.historicoAlteracaoService = historicoAlteracaoService;
     }
 
     @Transactional
@@ -49,14 +53,27 @@ public class AuxiliarAtividadeService {
                         HttpStatus.NOT_FOUND,
                         "Usuário auxiliar não encontrado"));
 
-        AuxiliarAtividade vinculo = auxiliarRepository
+        AuxiliarAtividade existente = auxiliarRepository
                 .findByAtividadeIdAndAuxiliarId(atividadeId, auxiliar.getId())
-                .orElseGet(AuxiliarAtividade::new);
+                .orElse(null);
+        var antes = existente == null ? null : historicoAlteracaoService.snapshotAuxiliar(existente);
+        AcaoAuditoria acao = existente == null ? AcaoAuditoria.INSERIR : AcaoAuditoria.ATUALIZAR;
+
+        AuxiliarAtividade vinculo = existente != null ? existente : new AuxiliarAtividade();
         vinculo.setAtividade(atividade);
         vinculo.setAuxiliar(auxiliar);
         vinculo.setAtivo(true);
 
-        return auxiliarMapper.toResponse(auxiliarRepository.save(vinculo));
+        AuxiliarAtividade salvo = auxiliarRepository.save(vinculo);
+        historicoAlteracaoService.registrar(
+                "AuxiliarAtividade",
+                salvo.getId(),
+                acao,
+                responsavel.getEmail(),
+                antes,
+                historicoAlteracaoService.snapshotAuxiliar(salvo));
+
+        return auxiliarMapper.toResponse(salvo);
     }
 
     @Transactional(readOnly = true)
@@ -100,8 +117,16 @@ public class AuxiliarAtividadeService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Vínculo de auxiliar não encontrado"));
+        var antes = historicoAlteracaoService.snapshotAuxiliar(vinculo);
         vinculo.setAtivo(false);
         auxiliarRepository.save(vinculo);
+        historicoAlteracaoService.registrar(
+                "AuxiliarAtividade",
+                vinculo.getId(),
+                AcaoAuditoria.REMOVER,
+                responsavel.getEmail(),
+                antes,
+                historicoAlteracaoService.snapshotAuxiliar(vinculo));
     }
 
     private Atividade buscarAtividade(Long id) {

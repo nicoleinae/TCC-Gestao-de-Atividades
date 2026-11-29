@@ -10,6 +10,7 @@ import web.gestaoeventos.dto.InstituicaoDtos.InstituicaoResponse;
 import web.gestaoeventos.entity.Atividade;
 import web.gestaoeventos.entity.Instituicao;
 import web.gestaoeventos.entity.Usuario;
+import web.gestaoeventos.entity.enums.AcaoAuditoria;
 import web.gestaoeventos.entity.enums.StatusAtividade;
 import web.gestaoeventos.mapper.InstituicaoMapper;
 import web.gestaoeventos.repository.AtividadeRepository;
@@ -26,16 +27,19 @@ public class InstituicaoService {
     private final InstituicaoRepository instituicaoRepository;
     private final UsuarioRepository usuarioRepository;
     private final InstituicaoMapper instituicaoMapper;
+    private final HistoricoAlteracaoService historicoAlteracaoService;
 
     public InstituicaoService(
             AtividadeRepository atividadeRepository,
             InstituicaoRepository instituicaoRepository,
             UsuarioRepository usuarioRepository,
-            InstituicaoMapper instituicaoMapper) {
+            InstituicaoMapper instituicaoMapper,
+            HistoricoAlteracaoService historicoAlteracaoService) {
         this.atividadeRepository = atividadeRepository;
         this.instituicaoRepository = instituicaoRepository;
         this.usuarioRepository = usuarioRepository;
         this.instituicaoMapper = instituicaoMapper;
+        this.historicoAlteracaoService = historicoAlteracaoService;
     }
 
     @Transactional
@@ -53,6 +57,14 @@ public class InstituicaoService {
 
         criador.getInstituicoes().add(instituicao);
         usuarioRepository.save(criador);
+
+        historicoAlteracaoService.registrar(
+                "Instituicao",
+                instituicao.getId(),
+                AcaoAuditoria.INSERIR,
+                criador.getEmail(),
+                null,
+                historicoAlteracaoService.snapshotInstituicao(instituicao));
 
         return instituicaoMapper.toResponse(instituicao);
     }
@@ -161,26 +173,59 @@ public class InstituicaoService {
             Long id,
             InstituicaoRequest request) {
         Instituicao instituicao = buscarAtiva(id);
-        validarVinculo(buscarUsuario(emailOperador), instituicao);
+        Usuario operador = buscarUsuario(emailOperador);
+        validarVinculo(operador, instituicao);
+
+        var antes = historicoAlteracaoService.snapshotInstituicao(instituicao);
         instituicaoMapper.update(request, instituicao);
-        return instituicaoMapper.toRequest(instituicaoRepository.save(instituicao));
+        Instituicao salva = instituicaoRepository.save(instituicao);
+        historicoAlteracaoService.registrar(
+                "Instituicao",
+                salva.getId(),
+                AcaoAuditoria.ATUALIZAR,
+                operador.getEmail(),
+                antes,
+                historicoAlteracaoService.snapshotInstituicao(salva));
+        return instituicaoMapper.toRequest(salva);
     }
 
     @Transactional
     public void desativar(String emailOperador, Long id) {
         Instituicao instituicao = buscarAtiva(id);
-        validarVinculo(buscarUsuario(emailOperador), instituicao);
+        Usuario operador = buscarUsuario(emailOperador);
+        validarVinculo(operador, instituicao);
 
+        var antesInstituicao = historicoAlteracaoService.snapshotInstituicao(instituicao);
         List<Atividade> atividadesEmAndamento = atividadeRepository
                 .findAllByInstituicao_IdAndStatusIn(
                         id,
                         List.of(StatusAtividade.RASCUNHO, StatusAtividade.PUBLICADA));
+        var snapshotsAntesAtividades = atividadesEmAndamento.stream()
+                .map(historicoAlteracaoService::snapshotAtividade)
+                .toList();
         atividadesEmAndamento.forEach(
                 atividade -> atividade.setStatus(StatusAtividade.CANCELADA));
         atividadeRepository.saveAll(atividadesEmAndamento);
+        for (int i = 0; i < atividadesEmAndamento.size(); i++) {
+            Atividade atividade = atividadesEmAndamento.get(i);
+            historicoAlteracaoService.registrar(
+                    "Atividade",
+                    atividade.getId(),
+                    AcaoAuditoria.ATUALIZAR,
+                    operador.getEmail(),
+                    snapshotsAntesAtividades.get(i),
+                    historicoAlteracaoService.snapshotAtividade(atividade));
+        }
 
         instituicao.setAtivo(false);
         instituicaoRepository.save(instituicao);
+        historicoAlteracaoService.registrar(
+                "Instituicao",
+                instituicao.getId(),
+                AcaoAuditoria.REMOVER,
+                operador.getEmail(),
+                antesInstituicao,
+                historicoAlteracaoService.snapshotInstituicao(instituicao));
     }
 
     private Instituicao buscarAtiva(Long id) {

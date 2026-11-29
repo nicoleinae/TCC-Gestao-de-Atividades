@@ -7,6 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 import web.gestaoeventos.dto.UsuarioDtos.AtualizarUsuarioRequest;
 import web.gestaoeventos.dto.UsuarioDtos.UsuarioMeResponse;
 import web.gestaoeventos.entity.Usuario;
+import web.gestaoeventos.entity.enums.AcaoAuditoria;
 import web.gestaoeventos.mapper.UsuarioMapper;
 import web.gestaoeventos.repository.UsuarioRepository;
 
@@ -15,12 +16,15 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final UsuarioMapper usuarioMapper;
+    private final HistoricoAlteracaoService historicoAlteracaoService;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
-            UsuarioMapper usuarioMapper) {
+            UsuarioMapper usuarioMapper,
+            HistoricoAlteracaoService historicoAlteracaoService) {
         this.usuarioRepository = usuarioRepository;
         this.usuarioMapper = usuarioMapper;
+        this.historicoAlteracaoService = historicoAlteracaoService;
     }
 
     @Transactional(readOnly = true)
@@ -41,6 +45,7 @@ public class UsuarioService {
                         HttpStatus.UNAUTHORIZED,
                         "Usuário autenticado não encontrado"));
 
+        var antes = historicoAlteracaoService.snapshotUsuarioPerfil(usuario);
         usuario.setNome(request.nome().trim());
         usuario.setSexo(request.sexo());
         usuario.setTelefone(normalizarOpcional(request.telefone()));
@@ -53,7 +58,16 @@ public class UsuarioService {
                 ? null : request.estado().trim().toUpperCase());
         usuario.setCep(normalizarOpcional(request.cep()));
 
-        return usuarioMapper.toMeResponse(usuarioRepository.save(usuario));
+        Usuario salvo = usuarioRepository.save(usuario);
+        historicoAlteracaoService.registrar(
+                "Usuario",
+                salvo.getId(),
+                AcaoAuditoria.ATUALIZAR,
+                salvo.getEmail(),
+                antes,
+                historicoAlteracaoService.snapshotUsuarioPerfil(salvo));
+
+        return usuarioMapper.toMeResponse(salvo);
     }
 
     private String normalizarOpcional(String valor) {

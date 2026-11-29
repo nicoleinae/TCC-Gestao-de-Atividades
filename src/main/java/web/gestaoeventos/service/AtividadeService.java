@@ -12,6 +12,7 @@ import web.gestaoeventos.dto.AtualizarAtividadeRequest;
 import web.gestaoeventos.entity.Atividade;
 import web.gestaoeventos.entity.Instituicao;
 import web.gestaoeventos.entity.Usuario;
+import web.gestaoeventos.entity.enums.AcaoAuditoria;
 import web.gestaoeventos.entity.enums.StatusAtividade;
 import web.gestaoeventos.mapper.AtividadeMapper;
 import web.gestaoeventos.repository.AtividadeRepository;
@@ -30,18 +31,21 @@ public class AtividadeService {
     private final InstituicaoRepository instituicaoRepository;
     private final UsuarioRepository usuarioRepository;
     private final AtividadeMapper atividadeMapper;
+    private final HistoricoAlteracaoService historicoAlteracaoService;
 
     public AtividadeService(
             AtividadeRepository atividadeRepository,
             AuxiliarAtividadeRepository auxiliarAtividadeRepository,
             InstituicaoRepository instituicaoRepository,
             UsuarioRepository usuarioRepository,
-            AtividadeMapper atividadeMapper) {
+            AtividadeMapper atividadeMapper,
+            HistoricoAlteracaoService historicoAlteracaoService) {
         this.atividadeRepository = atividadeRepository;
         this.auxiliarAtividadeRepository = auxiliarAtividadeRepository;
         this.instituicaoRepository = instituicaoRepository;
         this.usuarioRepository = usuarioRepository;
         this.atividadeMapper = atividadeMapper;
+        this.historicoAlteracaoService = historicoAlteracaoService;
     }
 
     @Transactional
@@ -56,7 +60,16 @@ public class AtividadeService {
         Atividade atividade = atividadeMapper.toEntity(request);
         atividade.setInstituicao(instituicao);
 
-        return atividadeMapper.toResponse(atividadeRepository.save(atividade));
+        Atividade salva = atividadeRepository.save(atividade);
+        historicoAlteracaoService.registrar(
+                "Atividade",
+                salva.getId(),
+                AcaoAuditoria.INSERIR,
+                usuario.getEmail(),
+                null,
+                historicoAlteracaoService.snapshotAtividade(salva));
+
+        return atividadeMapper.toResponse(salva);
     }
 
     @Transactional(readOnly = true)
@@ -96,9 +109,18 @@ public class AtividadeService {
         validarVinculo(usuario, atividade.getInstituicao());
         validarPeriodo(request.dataInicio(), request.dataFim());
 
+        var antes = historicoAlteracaoService.snapshotAtividade(atividade);
         atividadeMapper.update(request, atividade);
+        Atividade salva = atividadeRepository.save(atividade);
+        historicoAlteracaoService.registrar(
+                "Atividade",
+                salva.getId(),
+                AcaoAuditoria.ATUALIZAR,
+                usuario.getEmail(),
+                antes,
+                historicoAlteracaoService.snapshotAtividade(salva));
 
-        return atividadeMapper.toResponse(atividadeRepository.save(atividade));
+        return atividadeMapper.toResponse(salva);
     }
 
     @Transactional
@@ -110,8 +132,17 @@ public class AtividadeService {
         Atividade atividade = buscarAtiva(id);
         validarVinculo(usuario, atividade.getInstituicao());
 
+        var antes = historicoAlteracaoService.snapshotAtividade(atividade);
         atividade.setStatus(request.status());
-        return atividadeMapper.toResponse(atividadeRepository.save(atividade));
+        Atividade salva = atividadeRepository.save(atividade);
+        historicoAlteracaoService.registrar(
+                "Atividade",
+                salva.getId(),
+                AcaoAuditoria.ATUALIZAR,
+                usuario.getEmail(),
+                antes,
+                historicoAlteracaoService.snapshotAtividade(salva));
+        return atividadeMapper.toResponse(salva);
     }
 
     @Transactional
@@ -120,8 +151,16 @@ public class AtividadeService {
         Atividade atividade = buscarAtiva(id);
         validarVinculo(usuario, atividade.getInstituicao());
 
+        var antes = historicoAlteracaoService.snapshotAtividade(atividade);
         atividade.setAtivo(false);
         atividadeRepository.save(atividade);
+        historicoAlteracaoService.registrar(
+                "Atividade",
+                atividade.getId(),
+                AcaoAuditoria.REMOVER,
+                usuario.getEmail(),
+                antes,
+                historicoAlteracaoService.snapshotAtividade(atividade));
     }
 
     private Usuario buscarUsuario(String email) {
