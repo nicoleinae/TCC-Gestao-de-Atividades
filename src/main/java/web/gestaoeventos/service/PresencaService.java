@@ -11,6 +11,7 @@ import web.gestaoeventos.entity.Atividade;
 import web.gestaoeventos.entity.Inscricao;
 import web.gestaoeventos.entity.Presenca;
 import web.gestaoeventos.entity.Usuario;
+import web.gestaoeventos.entity.enums.StatusAtividade;
 import web.gestaoeventos.mapper.PresencaMapper;
 import web.gestaoeventos.repository.AtividadeRepository;
 import web.gestaoeventos.repository.AuxiliarAtividadeRepository;
@@ -51,6 +52,7 @@ public class PresencaService {
     @Transactional
     public PresencaResponse registrarPorQr(String emailOperador, Long atividadeId, String codigo) {
         Atividade atividade = buscarAtividadeAutorizada(emailOperador, atividadeId);
+        validarAtividadeAbertaParaPresenca(atividade);
         Usuario participante = usuarioRepository
                 .findByCarteirinhaHash(CarteirinhaService.hash(codigo))
                 .filter(Usuario::isAtivo)
@@ -63,6 +65,7 @@ public class PresencaService {
     @Transactional
     public PresencaResponse registrarPorCpf(String emailOperador, Long atividadeId, String cpf) {
         Atividade atividade = buscarAtividadeAutorizada(emailOperador, atividadeId);
+        validarAtividadeAbertaParaPresenca(atividade);
         Usuario participante = usuarioRepository.findByCpf(cpf)
                 .filter(Usuario::isAtivo)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -149,6 +152,14 @@ public class PresencaService {
         Atividade atividade = buscarAtividade(atividadeId);
         validarOperador(operador, atividade);
         return atividade;
+    }
+
+    private void validarAtividadeAbertaParaPresenca(Atividade atividade) {
+        if (atividade.getStatus() == StatusAtividade.FINALIZADA) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Não é possível registrar presença em uma atividade finalizada");
+        }
     }
 
     private void validarOperador(Usuario operador, Atividade atividade) {
